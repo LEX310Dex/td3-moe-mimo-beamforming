@@ -11,7 +11,7 @@
 ![Flask](https://img.shields.io/badge/Flask-live%20demo-0f172a?logo=flask&logoColor=white)
 [![CI](https://github.com/LEX310Dex/td3-moe-mimo-beamforming/actions/workflows/ci.yml/badge.svg)](https://github.com/LEX310Dex/td3-moe-mimo-beamforming/actions/workflows/ci.yml)
 
-<img src="docs/app-live-episode.jpg" alt="Live demo: TD3-MoE routing ZF, MMSE and MRT step by step over a 100-step episode with instantaneous SNR" width="100%">
+<img src="docs/app-live-episode.jpg" alt="Live demo: TD3-MoE episode at medium SNR with MMSE-dominant routing, instantaneous SNR and mixture weights" width="100%">
 
 *Master's thesis project · École Nationale Polytechnique d'Oran (2026)*
 
@@ -34,7 +34,7 @@ All three are *static*: derived analytically and blind to how the channel evolve
 
 All strategies were evaluated on the **same 200 independent channel realizations** (10 seeds × 20 episodes × 100 steps), with a 16×2 MIMO system, 4 users, 3.5 GHz and SNR drawn from 5–20 dB.
 
-<img src="results/benchmark.png" alt="Mean sum rate with standard deviation for all eight precoding strategies; TD3-MoE at 33.43 bits/s/Hz next to ZF 33.89 and MMSE 33.77" width="100%">
+<img src="results/benchmark_thesis.png" alt="Mean sum rate with inter-seed standard deviation for all eight strategies: TD3-MoE 33.434 bits/s/Hz, 1.3 % below ZF and 1.0 % below MMSE" width="100%">
 
 | Strategy | Mean sum rate (bits/s/Hz) | Std across seeds | Jain fairness |
 |---|---|---|---|
@@ -62,10 +62,16 @@ The routing policy that emerged is consistent with information theory:
 
 Decisions are near-discrete (**90.7 %** of steps put more than 80 % weight on one expert), and the agent switches expert on **45.6 %** of steps as conditions change. A static precoder can't do this.
 
+### Training
+
+<img src="results/training_three_phases.png" alt="TD3-MoE evaluation sum rate over 140k training steps in three phases, closing the gap to pure ZF from −20 % to about −1 %" width="100%">
+
+Training runs in three phases over 140k steps. Evaluated sum rate climbs from the uniform-blend level (26.2) to within about 1 % of pure ZF (33.9); the lower panel tracks the gap to ZF.
+
 <details>
-<summary><b>Training curves</b> (selected run, 140k steps)</summary>
+<summary><b>Episode-level training progress</b></summary>
 <br>
-<img src="results/training_curves.jpg" alt="Training and evaluation curves: sum rate rising from uniform-blend level toward pure ZF over 140k steps" width="100%">
+<img src="results/training_progress.png" alt="Per-episode sum rate during training, raw and smoothed, against uniform blend and pure ZF" width="80%">
 </details>
 
 ## Architecture
@@ -95,7 +101,11 @@ flowchart LR
 
 ## Interactive demo
 
-<img src="docs/app-benchmark.jpg" alt="Benchmark tab: mean sum rate of all strategies with the thesis reference results loaded" width="100%">
+<img src="docs/app-live-charts.jpg" alt="Live episode: instantaneous SNR, current MoE routing weights and real-time sum rate of TD3-MoE against pure ZF and pure MMSE" width="100%">
+
+<img src="docs/app-episode-results.jpg" alt="Episode summary: cumulative decision distribution and per-episode results for TD3-MoE, ZF, MMSE and uniform blend" width="100%">
+
+*One 100-step demo episode (seed 99, medium SNR). Here TD3-MoE edges out both static precoders (34.62 vs 34.60 / 34.58 bits/s/Hz). Single episodes vary; the multi-seed results above are the reference.*
 
 ```bash
 python app/BACK.py          # → http://localhost:5000   (needs the trained checkpoint, see models/)
@@ -111,7 +121,7 @@ python app/BACK.py          # → http://localhost:5000   (needs the trained che
 ```bash
 pip install -r requirements.txt                          # PyTorch for your platform first
 python -m pytest -q tests/test_smoke.py                  # env + agent, no checkpoint needed
-python results/make_charts.py                            # README charts from committed results
+python results/make_charts.py                            # routing chart from committed results
 
 python -m drl_mimo_project.src.training.META_pipe        # train (~140k steps)
 python analysis/benchmark_multiseed.py                   # 10 seeds × 20 episodes, all strategies
@@ -131,7 +141,7 @@ python analysis/snr_sweep.py                             # ZF / MMSE / MRT vs SN
 │   └── training/META_pipe.py             # training pipeline (TensorBoard, checkpoints)
 ├── analysis/                             # multi-seed benchmark, switching analysis, SNR sweep, model audit
 ├── app/                                  # Flask backend + interactive front end
-├── results/                              # benchmark/switching/SNR JSON, training curves, charts
+├── results/                              # benchmark/switching/SNR JSON, benchmark + training figures, routing chart
 ├── models/                               # checkpoints go here (not distributed)
 └── tests/                                # smoke test (CI)
 ```
