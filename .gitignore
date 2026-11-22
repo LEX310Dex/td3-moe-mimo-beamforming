@@ -1,0 +1,21 @@
+# Trained weights are not distributed
+*.pth
+*.pt
+*.ckpt
+# Training / run outputs
+ensemble_results*/
+runs/
+logs/
+*.tfevents*
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

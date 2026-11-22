@@ -1,0 +1,13 @@
+# Tested with Python 3.12 (CPU). Install PyTorch for your platform first: https://pytorch.org
+torch>=2.1
+numpy
+scipy
+gymnasium
+pandas
+matplotlib
+plotly
+tqdm
+tensorboard
+flask
+flask-cors
+pytest

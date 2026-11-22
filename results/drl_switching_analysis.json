@@ -1,0 +1,58 @@
+{
+  "global_blend": {
+    "ZF": 0.654809832572937,
+    "MMSE": 0.3449881374835968,
+    "MRT": 0.00020204740576446056
+  },
+  "switching": {
+    "zf_dominant": 0.5995,
+    "mmse_dominant": 0.307,
+    "mrt_dominant": 0.0,
+    "mixed": 0.09349999999999997,
+    "threshold": 0.8
+  },
+  "transition_rate": 0.4562281140570285,
+  "per_snr": {
+    "Low": {
+      "snr_range": "5-10 dB",
+      "ZF": 0.6013584733009338,
+      "MMSE": 0.39818015694618225,
+      "MRT": 0.0004613696946762502,
+      "avg_rate": 32.79725083852693,
+      "samples": 645,
+      "zf_dominant_pct": 0.5813953488372093,
+      "mmse_dominant_pct": 0.3891472868217054
+    },
+    "Med": {
+      "snr_range": "10-15 dB",
+      "ZF": 0.4894101917743683,
+      "MMSE": 0.5105785727500916,
+      "MRT": 1.1236519640078768e-05,
+      "avg_rate": 33.044390764618825,
+      "samples": 683,
+      "zf_dominant_pct": 0.3601756954612006,
+      "mmse_dominant_pct": 0.41142020497803805
+    },
+    "High": {
+      "snr_range": "15-21 dB",
+      "ZF": 0.8742207288742065,
+      "MMSE": 0.1256321668624878,
+      "MRT": 0.000147078579175286,
+      "avg_rate": 33.797754470282726,
+      "samples": 672,
+      "zf_dominant_pct": 0.8601190476190477,
+      "mmse_dominant_pct": 0.12202380952380952
+    }
+  },
+  "zf_snr_correlation": 0.2540405672173163,
+  "mmse_snr_correlation": -0.2539442071573936,
+  "overall": {
+    "mean_rate": 33.217818343557255,
+    "std_rate": 3.180990305828032,
+    "total_steps": 2000,
+    "num_episodes": 20,
+    "episode_length": 100
+  },
+  "model_path": "best_ensemble_step_115000_rate_33.042.pth",
+  "seed": 42
+}

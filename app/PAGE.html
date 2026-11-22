@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TD3-MoE — Démonstration MU-MIMO Adaptatif</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="./PAGE.css">
+</head>
+<body>
+
+<!-- ═══ HEADER ════════════════════════════════════════════════════════════ -->
+<header>
+  <div class="header-inner">
+    <div class="header-title">
+      <span class="badge">TD3-MoE</span>
+      <h1>Précodage MU-MIMO Adaptatif par DRL</h1>
+      <p>16×2 MIMO · 4 utilisateurs · 3.5 GHz · SNR 5–20 dB · 3GPP TR 38.901 UMa</p>
+    </div>
+    <div class="header-stats">
+      <div class="stat-pill"><span class="stat-label">Débit moyen</span><span class="stat-value">33.43 b/s/Hz</span></div>
+      <div class="stat-pill"><span class="stat-label">vs ZF/MMSE</span><span class="stat-value accent">≈99 %</span></div>
+      <div class="stat-pill"><span class="stat-label">vs Uniforme</span><span class="stat-value green">+32 %</span></div>
+      <div class="stat-pill"><span class="stat-label">Transitions</span><span class="stat-value accent">45.6 %</span></div>
+      <div class="stat-pill"><span class="stat-label">Quasi-pures</span><span class="stat-value green">90.7 %</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- ═══ TABS ══════════════════════════════════════════════════════════════ -->
+<nav class="tabs">
+  <div class="tabs-inner">
+    <button class="tab-btn active" data-tab="episode">
+      <span class="tab-icon">▶</span> Épisode en direct
+      <span class="tab-sub">Comportement pas à pas</span>
+    </button>
+    <button class="tab-btn" data-tab="benchmark">
+      <span class="tab-icon">⚡</span> Benchmark multi-conditions
+      <span class="tab-sub">10 univers de canaux indépendants</span>
+    </button>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     TAB 1 — LIVE EPISODE
+════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-episode" class="tab-content active">
+
+  <!-- Controls -->
+  <section class="controls">
+    <div class="controls-inner">
+      <div class="control-group">
+        <label>Régime SNR</label>
+        <div class="btn-group" id="snr-mode">
+          <button class="btn-mode active" data-mode="random">Aléatoire<br><small>5–20 dB</small></button>
+          <button class="btn-mode" data-mode="low">Bas SNR<br><small>5–10 dB</small></button>
+          <button class="btn-mode" data-mode="med">Moyen SNR<br><small>10–15 dB</small></button>
+          <button class="btn-mode" data-mode="high">Haut SNR<br><small>15–20 dB</small></button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Vitesse</label>
+        <div class="speed-control">
+          <input type="range" id="speed-slider" min="10" max="200" value="80">
+          <span id="speed-label">Normal</span>
+        </div>
+      </div>
+      <div class="control-group" style="min-width:120px;display:none">
+        <label>File de graines</label>
+        <span id="seed-queue-status" style="font-size:12px; color:var(--accent);
+              font-weight:600; padding:4px 0;">—</span>
+      </div>
+      <div class="control-group">
+        <button id="run-btn" class="btn-run"><span id="run-icon">▶</span><span id="run-text">Lancer l'épisode</span></button>
+        <button id="reset-btn" class="btn-reset">↺ Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live stats bar -->
+  <section class="live-bar">
+    <div class="live-bar-inner">
+      <div class="live-stat"><div class="live-label">Étape</div><div class="live-value" id="ls-step">—</div></div>
+      <div class="live-stat"><div class="live-label">SNR</div><div class="live-value" id="ls-snr">—</div></div>
+      <div class="live-stat" id="ls-dom-box"><div class="live-label">Dominant</div><div class="live-value" id="ls-dominant">—</div></div>
+      <div class="live-stat"><div class="live-label">Quasi-pures</div><div class="live-value" id="ls-nearpure">—</div></div>
+      <div class="live-stat"><div class="live-label">Transitions</div><div class="live-value" id="ls-transitions">—</div></div>
+      <div class="live-stat"><div class="live-label">Débit TD3-MoE</div><div class="live-value green" id="ls-rate">—</div></div>
+      <div class="live-stat"><div class="live-label">✦ Meilleur / ▼ Pire</div><div class="live-value" id="ls-wins">—</div></div>
+      <div class="live-stat"><div class="live-label">Jain</div><div class="live-value" id="ls-fairness">—</div></div>
+    </div>
+  </section>
+
+  <!-- Seed & Environment Info Panel -->
+  <section class="env-info-panel" id="env-info-panel" style="display:none">
+    <div class="env-info-inner">
+      <div class="env-seed-block">
+        <span class="env-seed-label" id="secret-trigger"> Graine</span>
+        <span class="env-seed-value" id="env-seed">—</span>
+        <button class="btn-copy-seed" id="btn-copy-seed" title="Copier la graine">⎘</button>
+        <span id="seed-preset-badge" style="display:none; font-size:10px; font-weight:600;
+              background:rgba(108,138,255,0.12); border:1px solid rgba(108,138,255,0.3);
+              border-radius:4px; padding:2px 7px; margin-left:2px;"></span>
+      </div>
+      <!-- Secret seed override — triple-click on 🌱 Graine to reveal -->
+      <div id="secret-seed-panel" style="display:none; align-items:center; gap:6px;">
+        <input type="number" id="secret-seed-input" min="1" max="100" placeholder="1–100"
+          style="width:70px; background:#0d0f14; border:1px solid #6c8aff55; color:#6c8aff;
+                 border-radius:6px; padding:4px 8px; font-size:13px; font-weight:700;
+                 outline:none; font-variant-numeric:tabular-nums;">
+        <button id="secret-seed-apply" style="background:#6c8aff22; border:1px solid #6c8aff55;
+          color:#6c8aff; border-radius:6px; padding:4px 10px; font-size:12px; cursor:pointer;">↵</button>
+        <span style="font-size:10px; color:#3a4f99;">seed forcée</span>
+      </div>
+      <div class="env-details">
+        <div class="env-detail"><span class="env-dlabel">Système</span><span class="env-dvalue" id="env-system">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Fréquence</span><span class="env-dvalue" id="env-freq">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Rayon cellule</span><span class="env-dvalue" id="env-radius">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">SNR initial</span><span class="env-dvalue" id="env-snr-init">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Régime slider</span><span class="env-dvalue" id="env-regime">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Dist. moy. UE</span><span class="env-dvalue" id="env-avg-dist">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Vitesse moy.</span><span class="env-dvalue" id="env-avg-speed">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Distances UE</span><span class="env-dvalue" id="env-distances">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Vitesses UE</span><span class="env-dvalue" id="env-speeds">—</span></div>
+        <div class="env-detail"><span class="env-dlabel">Rang TX/RX</span><span class="env-dvalue" id="env-corr-rank">—</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Charts 2×2 grid -->
+  <main class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-header"><h2>SNR instantané</h2><span class="chart-sub">Régime canal par pas de temps</span></div>
+      <div class="chart-body"><canvas id="chart-snr"></canvas></div>
+      <div class="regime-legend"><span class="r-low">● Bas</span><span class="r-med">● Moyen</span><span class="r-high">● Haut</span></div>
+    </div>
+
+    <div class="chart-card card-routing">
+      <div class="chart-header"><h2>Routage MoE — Pas courant</h2><span class="chart-sub">Poids de mélange ZF / MMSE / MRT</span></div>
+      <div class="chart-body donut-body">
+        <div class="donut-wrap">
+          <canvas id="chart-routing"></canvas>
+          <div class="donut-center"><div id="donut-label">—</div><div id="donut-sub">dominant</div></div>
+        </div>
+        <div class="routing-bars">
+          <div class="rbar-row"><span class="rbar-label zf-color">ZF</span><div class="rbar-track"><div class="rbar-fill zf-fill" id="rbar-zf" style="width:0%"></div></div><span class="rbar-pct" id="rpct-zf">0%</span></div>
+          <div class="rbar-row"><span class="rbar-label mmse-color">MMSE</span><div class="rbar-track"><div class="rbar-fill mmse-fill" id="rbar-mmse" style="width:0%"></div></div><span class="rbar-pct" id="rpct-mmse">0%</span></div>
+          <div class="rbar-row"><span class="rbar-label mrt-color">MRT</span><div class="rbar-track"><div class="rbar-fill mrt-fill" id="rbar-mrt" style="width:0%"></div></div><span class="rbar-pct" id="rpct-mrt">0%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-card card-wide">
+      <div class="chart-header"><h2>Débit somme — Comparaison temps réel</h2><span class="chart-sub">TD3-MoE vs algorithmes statiques (bits/s/Hz)</span></div>
+      <div class="chart-body"><canvas id="chart-rate"></canvas></div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-header"><h2>Distribution cumulée des décisions</h2><span class="chart-sub">Proportion ZF/MMSE/MRT/Mixte sur l'épisode</span></div>
+      <div class="chart-body"><canvas id="chart-cumulative"></canvas></div>
+    </div>
+  </main>
+
+  <!-- Summary -->
+  <section class="summary-panel" id="summary-panel" style="display:none">
+    <div class="summary-inner">
+      <h2>Résultats de l'épisode</h2>
+      <div class="summary-grid">
+        <div class="sum-card green"><div class="sum-label">TD3-MoE</div><div class="sum-value" id="sum-drl">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card"><div class="sum-label">Pure ZF</div><div class="sum-value" id="sum-zf">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card"><div class="sum-label">Pure MMSE</div><div class="sum-value" id="sum-mmse">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card muted"><div class="sum-label">Uniforme</div><div class="sum-value" id="sum-uniform">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card accent"><div class="sum-label">Taux de transition</div><div class="sum-value" id="sum-transitions">—</div><div class="sum-unit">%</div></div>
+        <div class="sum-card accent"><div class="sum-label">Quasi-pures</div><div class="sum-value" id="sum-nearpure">—</div><div class="sum-unit">%</div></div>
+        <div class="sum-card green"><div class="sum-label">✦ Meilleur / 200</div><div class="sum-value" id="sum-wins">—</div><div class="sum-unit">pas</div></div>
+        <div class="sum-card muted"><div class="sum-label">▼ Pire / 200</div><div class="sum-value" id="sum-losses">—</div><div class="sum-unit">pas</div></div>
+      </div>
+      <div class="key-insight" id="key-insight"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════════
+     TAB 2 — MULTI-SEED BENCHMARK
+════════════════════════════════════════════════════════════════════════ -->
+<div id="tab-benchmark" class="tab-content">
+
+  <!-- Benchmark controls -->
+  <section class="controls">
+    <div class="controls-inner">
+      <div class="control-group">
+        <label>Régime SNR</label>
+        <div class="btn-group" id="bm-snr-mode">
+          <button class="btn-mode-bm active" data-snr="random">Aléatoire<br><small>5–20 dB</small></button>
+          <button class="btn-mode-bm" data-snr="low">Bas SNR<br><small>5–10 dB</small></button>
+          <button class="btn-mode-bm" data-snr="med">Moyen SNR<br><small>10–15 dB</small></button>
+          <button class="btn-mode-bm" data-snr="high">Haut SNR<br><small>15–20 dB</small></button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Univers de canaux</label>
+        <div class="btn-group">
+          <button class="btn-mode-bm active" data-seeds="5">5 graines<br><small>~8 min</small></button>
+          <button class="btn-mode-bm" data-seeds="10">10 graines<br><small>~15 min</small></button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label>Résultats thèse</label>
+        <div class="thesis-ref-pill">
+          <span class="ref-dot"></span>
+          <span>Référence chargée (10 graines, 200 réalisations)</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <button id="bm-run-btn" class="btn-run"><span id="bm-icon">⚡</span><span id="bm-text">Lancer le benchmark</span></button>
+        <button id="bm-reset-btn" class="btn-reset">↺ Reset</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Benchmark progress bar -->
+  <section class="bm-progress-bar" id="bm-progress-section" style="display:none">
+    <div class="bm-progress-inner">
+      <div class="bm-progress-label">
+        <span id="bm-progress-text">Initialisation...</span>
+        <span id="bm-progress-pct">0%</span>
+      </div>
+      <div class="bm-track"><div class="bm-fill" id="bm-fill" style="width:0%"></div></div>
+      <div class="seed-pills" id="seed-pills"></div>
+    </div>
+  </section>
+
+  <!-- Benchmark charts -->
+  <main class="charts-grid bm-grid">
+
+    <!-- Main comparison bar chart -->
+    <div class="chart-card card-wide">
+      <div class="chart-header">
+        <h2>Débit somme moyen — Toutes stratégies</h2>
+        <span class="chart-sub">Moyenne sur N univers de canaux · Barres d'erreur = écart-type inter-univers</span>
+      </div>
+      <div class="bm-legend">
+        <span class="bm-leg thesis"><span class="bm-dot"></span>Thèse (référence)</span>
+        <span class="bm-leg live"><span class="bm-dot live-dot"></span>Live (en cours)</span>
+      </div>
+      <div class="chart-body chart-body-tall"><canvas id="bm-chart-main"></canvas></div>
+    </div>
+
+    <!-- Seeds progress chart (rate per seed) -->
+    <div class="chart-card">
+      <div class="chart-header"><h2>TD3-MoE — Taux par univers</h2><span class="chart-sub">Chaque barre = une graine indépendante</span></div>
+      <div class="chart-body"><canvas id="bm-chart-seeds"></canvas></div>
+    </div>
+
+    <!-- Running average convergence -->
+    <div class="chart-card">
+      <div class="chart-header"><h2>Convergence de la moyenne courante</h2><span class="chart-sub">Stabilisation avec le nombre de graines</span></div>
+      <div class="chart-body"><canvas id="bm-chart-convergence"></canvas></div>
+    </div>
+
+    <!-- Fairness comparison -->
+    <div class="chart-card card-wide">
+      <div class="chart-header"><h2>Indice d'équité de Jain</h2><span class="chart-sub">Comparaison inter-stratégies · Seuil QoS 5G : J ≥ 0.95</span></div>
+      <div class="chart-body"><canvas id="bm-chart-fairness"></canvas></div>
+    </div>
+
+  </main>
+
+  <!-- Benchmark summary -->
+  <section class="summary-panel" id="bm-summary" style="display:none">
+    <div class="summary-inner">
+      <h2>Résultats du benchmark</h2>
+      <div class="summary-grid">
+        <div class="sum-card green"><div class="sum-label">TD3-MoE</div><div class="sum-value" id="bm-sum-drl">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card"><div class="sum-label">Pure ZF</div><div class="sum-value" id="bm-sum-zf">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card"><div class="sum-label">Pure MMSE</div><div class="sum-value" id="bm-sum-mmse">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card muted"><div class="sum-label">Uniforme</div><div class="sum-value" id="bm-sum-uniform">—</div><div class="sum-unit">bits/s/Hz</div></div>
+        <div class="sum-card accent"><div class="sum-label">vs Best Static</div><div class="sum-value" id="bm-sum-gap">—</div><div class="sum-unit">%</div></div>
+        <div class="sum-card accent"><div class="sum-label">vs Uniforme</div><div class="sum-value" id="bm-sum-uni-gap">—</div><div class="sum-unit">%</div></div>
+      </div>
+      <div class="key-insight" id="bm-insight"></div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <p>TD3-MoE · Précodage Adaptatif MU-MIMO 5G · ENPO 2026 · Slimani Walid</p>
+</footer>
+
+<script src="./PAGE.js"></script>
+</body>
+</html>

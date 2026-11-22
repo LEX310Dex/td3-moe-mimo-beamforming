@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Compile, smoke-test env + agent, rebuild charts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install CPU PyTorch + dependencies
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt
+      - name: Compile all sources
+        run: python -m compileall -q drl_mimo_project analysis app tests results
+      - name: Environment + TD3-MoE agent smoke test (no checkpoint needed)
+        run: python -m pytest -q tests/test_smoke.py
+      - name: Charts regenerate from committed results
+        run: python results/make_charts.py

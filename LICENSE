@@ -1,0 +1,12 @@
+Copyright (c) 2026 Walid Slimani. All rights reserved.
+
+This repository accompanies the Master's thesis "Routage Expert par Attention pour le
+Beamforming MIMO Multi-utilisateurs via Apprentissage par Renforcement" (École Nationale
+Polytechnique d'Oran - Maurice Audin, 2026).
+
+The source code is made visible for review and evaluation only. No license is granted to
+copy, modify, distribute, or use it, in whole or in part, without prior written permission
+from the author. Trained model weights are not included.
+
+For research collaboration or licensing enquiries, contact the author via
+https://walid-slimani.vercel.app.
